@@ -1,0 +1,608 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Architecture — Factory Inventory Management System</title>
+<style>
+  /* Palette is the repo's own documented design system (see CLAUDE.md:
+     slate #0f172a / #64748b / #e2e8f0, status green/blue/yellow/red).
+     Status hues are darkened from the source values to clear WCAG AA on white. */
+  :root{
+    --ink:#0f172a;
+    --muted:#64748b;
+    --rule:#e2e8f0;
+    --paper:#ffffff;
+    --panel:#f8fafc;
+    --ok:#15803d;
+    --info:#1d4ed8;
+    --warn:#a16207;
+    --bad:#b91c1c;
+    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, Consolas, monospace;
+    --sans: -apple-system, BlinkMacSystemFont, "Helvetica Neue", Arial, sans-serif;
+  }
+  *{box-sizing:border-box}
+  html{-webkit-text-size-adjust:100%}
+  body{
+    margin:0;
+    background:var(--paper);
+    color:var(--ink);
+    font:14px/1.55 var(--sans);
+  }
+  .sheet{max-width:1000px;margin:0 auto;padding:40px 28px 96px}
+
+  /* ---- masthead ---- */
+  .masthead{border-bottom:2px solid var(--ink);padding-bottom:14px}
+  .eyebrow{
+    font:11px/1 var(--mono);letter-spacing:.14em;text-transform:uppercase;
+    color:var(--muted);margin:0 0 12px
+  }
+  h1{font:600 25px/1.2 var(--mono);margin:0 0 8px;letter-spacing:-.01em}
+  .standfirst{margin:0;max-width:62ch;color:#334155}
+  .facts{
+    list-style:none;margin:18px 0 0;padding:0;
+    display:flex;flex-wrap:wrap;gap:0 28px;
+    font:12px/1.9 var(--mono);color:var(--muted)
+  }
+  .facts b{color:var(--ink);font-weight:600}
+
+  /* ---- sections ---- */
+  section{margin-top:52px}
+  h2{
+    font:600 13px/1 var(--mono);letter-spacing:.1em;text-transform:uppercase;
+    margin:0 0 4px;padding-bottom:9px;border-bottom:1px solid var(--ink);
+    display:flex;align-items:baseline;gap:11px
+  }
+  h2 .num{color:var(--muted);font-weight:400}
+  .lede{margin:14px 0 22px;max-width:70ch;color:#334155}
+  h3{font:600 12px/1 var(--mono);letter-spacing:.08em;text-transform:uppercase;
+     margin:30px 0 12px;color:var(--muted)}
+
+  /* ---- layered request path ---- */
+  .stack{margin:0}
+  .layer{
+    display:grid;grid-template-columns:74px 1fr;gap:16px;align-items:stretch;
+  }
+  .tier{
+    font:11px/1.5 var(--mono);color:var(--muted);text-align:right;
+    padding-top:13px;letter-spacing:.04em
+  }
+  .node{
+    border:1px solid var(--rule);border-left:3px solid var(--ink);
+    background:var(--panel);padding:12px 15px
+  }
+  .node .name{font:600 13px/1.3 var(--mono)}
+  .node .name .where{font-weight:400;color:var(--muted)}
+  .node .what{margin:5px 0 0;color:#334155;font-size:13px}
+  .chips{margin:10px 0 0;display:flex;flex-wrap:wrap;gap:6px}
+  .chip{
+    font:11px/1 var(--mono);border:1px solid var(--rule);background:var(--paper);
+    color:var(--muted);padding:4px 7px;white-space:nowrap
+  }
+  /* connector between layers: hairline + chevron, annotated on the right */
+  .hop{display:grid;grid-template-columns:74px 1fr;gap:16px}
+  .hop .via{
+    grid-column:2;display:flex;align-items:center;gap:9px;
+    font:11px/1 var(--mono);color:var(--muted);padding:7px 0 7px 0
+  }
+  .hop .via::before{
+    content:"";width:3px;height:26px;background:var(--rule);margin-left:0;flex:none
+  }
+  .hop .via svg{flex:none}
+
+  /* ---- tables ---- */
+  .tw{overflow-x:auto;margin:0 0 6px}
+  table{border-collapse:collapse;width:100%;font-size:13px}
+  caption{
+    caption-side:top;text-align:left;font:11px/1.5 var(--mono);
+    color:var(--muted);padding:0 0 9px;letter-spacing:.04em
+  }
+  th,td{text-align:left;padding:8px 12px 8px 0;border-bottom:1px solid var(--rule);vertical-align:top}
+  th{
+    font:600 11px/1.4 var(--mono);letter-spacing:.07em;text-transform:uppercase;
+    color:var(--muted);border-bottom:1px solid var(--ink);white-space:nowrap
+  }
+  td.m,th.m{font-family:var(--mono);font-size:12px;white-space:nowrap}
+  td.wrap{white-space:normal;min-width:16ch}
+  tbody tr:hover{background:var(--panel)}
+
+  /* ---- status marks (functional colour only) ---- */
+  .mark{font:11px/1 var(--mono);padding:3px 6px;border:1px solid;white-space:nowrap;display:inline-block}
+  .m-ok{color:var(--ok);border-color:#bbf7d0}
+  .m-info{color:var(--info);border-color:#bfdbfe}
+  .m-warn{color:var(--warn);border-color:#fde68a}
+  .m-bad{color:var(--bad);border-color:#fecaca}
+
+  /* ---- gap callouts ---- */
+  .gap{border:1px solid var(--rule);border-left:3px solid var(--bad);padding:13px 15px;margin:0 0 10px}
+  .gap.amber{border-left-color:var(--warn)}
+  .gap h4{font:600 13px/1.35 var(--mono);margin:0 0 6px}
+  .gap p{margin:0;color:#334155;font-size:13px}
+  .gap p + p{margin-top:6px}
+  .gap code{font-family:var(--mono);font-size:12px;background:var(--panel);padding:1px 4px;border:1px solid var(--rule)}
+
+  /* ---- repo map ---- */
+  pre.map{
+    font:12px/1.75 var(--mono);background:var(--panel);border:1px solid var(--rule);
+    padding:16px 18px;overflow-x:auto;margin:0
+  }
+  pre.map b{font-weight:600}
+  pre.map .c{color:var(--muted)}
+
+  footer{
+    margin-top:56px;padding-top:14px;border-top:1px solid var(--rule);
+    font:11px/1.8 var(--mono);color:var(--muted)
+  }
+  a{color:var(--info)}
+
+  @media (max-width:640px){
+    .sheet{padding:28px 18px 64px}
+    .layer,.hop{grid-template-columns:1fr;gap:0}
+    .tier{text-align:left;padding:0 0 5px}
+    .hop .via{grid-column:1;padding-left:2px}
+  }
+  @media print{
+    body{font-size:11px}
+    .sheet{max-width:none;padding:0}
+    tbody tr:hover{background:none}
+  }
+</style>
+</head>
+<body>
+<div class="sheet">
+
+  <header class="masthead">
+    <p class="eyebrow">Architecture Reference &middot; Internal</p>
+    <h1>Factory Inventory Management System</h1>
+    <p class="standfirst">
+      A two-process demo application: a Vue 3 single-page app talks over HTTP to a FastAPI
+      service that reads seven static JSON files into memory at import time. There is no
+      database, no persistence layer, and no write path.
+    </p>
+    <ul class="facts">
+      <li>Frontend <b>:3000</b></li>
+      <li>Backend <b>:8001</b></li>
+      <li>Routes <b>14 GET, 0 write</b></li>
+      <li>Client <b>8,511 LOC</b></li>
+      <li>Server <b>348 LOC</b></li>
+    </ul>
+  </header>
+
+  <!-- ============================ 1 ============================ -->
+  <section>
+    <h2><span class="num">01</span> Request path</h2>
+    <p class="lede">
+      Every screen in the app follows the same eight-hop path. Nothing is cached between
+      hops and nothing is written back, so each render is a fresh full read of the
+      in-memory lists.
+    </p>
+
+    <div class="stack">
+
+      <div class="layer">
+        <div class="tier">client</div>
+        <div class="node">
+          <div class="name">Browser <span class="where">localhost:3000</span></div>
+          <p class="what">History-mode SPA. Locale and currency preference persist in <code>localStorage</code>.</p>
+          <div class="chips"><span class="chip">localStorage: app-locale</span><span class="chip">no cookies</span></div>
+        </div>
+      </div>
+      <div class="hop"><div class="via">
+        <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 10.5V1M1.5 6l4 4.5L9.5 6" stroke="#64748b" fill="none" stroke-width="1.2"/></svg>
+        HTTP &middot; static assets + HMR socket
+      </div></div>
+
+      <div class="layer">
+        <div class="tier">dev server</div>
+        <div class="node">
+          <div class="name">Vite 5.4.21 <span class="where">client/vite.config.js</span></div>
+          <p class="what">Transforms <code>.vue</code> single-file components on demand via <code>@vitejs/plugin-vue</code>. Development only; no production build is committed.</p>
+          <div class="chips"><span class="chip">port pinned: 3000</span><span class="chip">no API proxy configured</span></div>
+        </div>
+      </div>
+      <div class="hop"><div class="via">
+        <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 10.5V1M1.5 6l4 4.5L9.5 6" stroke="#64748b" fill="none" stroke-width="1.2"/></svg>
+        serves ES modules
+      </div></div>
+
+      <div class="layer">
+        <div class="tier">app shell</div>
+        <div class="node">
+          <div class="name">Vue 3.5.42 SPA <span class="where">client/src/main.js</span></div>
+          <p class="what">
+            <code>vue-router</code> 4.6.4 registers <b>six</b> routes. <code>App.vue</code> owns the
+            persistent chrome — filter bar, profile menu, tasks modal, language switcher.
+          </p>
+          <div class="chips"><span class="chip">7 views</span><span class="chip">9 components</span><span class="chip">3 composables</span><span class="chip">Composition API</span></div>
+        </div>
+      </div>
+      <div class="hop"><div class="via">
+        <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 10.5V1M1.5 6l4 4.5L9.5 6" stroke="#64748b" fill="none" stroke-width="1.2"/></svg>
+        reads shared filter state
+      </div></div>
+
+      <div class="layer">
+        <div class="tier">state</div>
+        <div class="node">
+          <div class="name">useFilters.js <span class="where">module-scope singleton</span></div>
+          <p class="what">
+            Four <code>ref</code>s declared outside the export, so every importer shares one instance.
+            <code>getCurrentFilters()</code> renames them for the wire: <code>selectedLocation &rarr; warehouse</code>,
+            <code>selectedPeriod &rarr; month</code>.
+          </p>
+          <div class="chips"><span class="chip">selectedPeriod</span><span class="chip">selectedLocation</span><span class="chip">selectedCategory</span><span class="chip">selectedStatus</span></div>
+        </div>
+      </div>
+      <div class="hop"><div class="via">
+        <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 10.5V1M1.5 6l4 4.5L9.5 6" stroke="#64748b" fill="none" stroke-width="1.2"/></svg>
+        axios 1.20.0 &middot; querystring built per call
+      </div></div>
+
+      <div class="layer">
+        <div class="tier">boundary</div>
+        <div class="node">
+          <div class="name">client/src/api.js <span class="where">hard-coded base URL</span></div>
+          <p class="what">
+            Single exported <code>api</code> object, 18 methods against
+            <code>http://localhost:8001/api</code>. Sentinel values (<code>'all'</code>) are dropped
+            client-side rather than sent.
+          </p>
+          <div class="chips"><span class="chip">12 methods reach a real route</span><span class="chip">6 methods do not</span></div>
+        </div>
+      </div>
+      <div class="hop"><div class="via">
+        <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 10.5V1M1.5 6l4 4.5L9.5 6" stroke="#64748b" fill="none" stroke-width="1.2"/></svg>
+        cross-origin XHR &middot; 3000 &rarr; 8001
+      </div></div>
+
+      <div class="layer">
+        <div class="tier">middleware</div>
+        <div class="node">
+          <div class="name">CORSMiddleware <span class="where">server/main.py:50</span></div>
+          <p class="what">
+            Fully open: origins, methods and headers are all <code>["*"]</code> with
+            <code>allow_credentials=True</code>. Acceptable for a local demo, not for a deployed service.
+          </p>
+          <div class="chips"><span class="chip">allow_origins: *</span><span class="chip">allow_credentials: true</span></div>
+        </div>
+      </div>
+      <div class="hop"><div class="via">
+        <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 10.5V1M1.5 6l4 4.5L9.5 6" stroke="#64748b" fill="none" stroke-width="1.2"/></svg>
+        ASGI &middot; Starlette 1.6.0 router
+      </div></div>
+
+      <div class="layer">
+        <div class="tier">service</div>
+        <div class="node">
+          <div class="name">FastAPI 0.141.1 <span class="where">server/main.py</span></div>
+          <p class="what">
+            Fourteen read handlers. Filtering is two module-level helpers over Python lists:
+            <code>apply_filters()</code> for warehouse/category/status and <code>filter_by_month()</code>
+            for month or quarter. Pydantic v2 models validate and serialise the response.
+          </p>
+          <div class="chips"><span class="chip">uvicorn 0.52.4</span><span class="chip">0.0.0.0:8001</span><span class="chip">Python 3.14.7</span><span class="chip">5 response models</span></div>
+        </div>
+      </div>
+      <div class="hop"><div class="via">
+        <svg width="11" height="11" viewBox="0 0 11 11" aria-hidden="true"><path d="M5.5 10.5V1M1.5 6l4 4.5L9.5 6" stroke="#64748b" fill="none" stroke-width="1.2"/></svg>
+        module import &middot; happens once, at startup
+      </div></div>
+
+      <div class="layer">
+        <div class="tier">data</div>
+        <div class="node">
+          <div class="name">mock_data.py &rarr; server/data/*.json <span class="where">read-only</span></div>
+          <p class="what">
+            <code>json.load()</code> runs at import and binds seven module-level globals. They live
+            for the process lifetime; no handler mutates them, so the API is effectively immutable
+            and a restart is the only way to change data.
+          </p>
+          <div class="chips"><span class="chip">no database</span><span class="chip">no ORM</span><span class="chip">no cache</span><span class="chip">no migrations</span></div>
+        </div>
+      </div>
+
+    </div>
+  </section>
+
+  <!-- ============================ 2 ============================ -->
+  <section>
+    <h2><span class="num">02</span> Tech stack</h2>
+    <p class="lede">
+      Versions below are the ones actually resolved in this working tree, not the ranges
+      declared in the manifests.
+    </p>
+
+    <div class="tw">
+      <table>
+        <caption>Resolved from server/.venv and client/node_modules</caption>
+        <thead>
+          <tr><th>Tier</th><th>Package</th><th class="m">Version</th><th>Role</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="m">runtime</td><td class="m">Node.js</td><td class="m">25.8.0</td><td class="wrap">Hosts the Vite dev server</td></tr>
+          <tr><td class="m">frontend</td><td class="m">vue</td><td class="m">3.5.42</td><td class="wrap">UI framework, Composition API throughout</td></tr>
+          <tr><td class="m">frontend</td><td class="m">vue-router</td><td class="m">4.6.4</td><td class="wrap">Client-side routing, <code>createWebHistory</code></td></tr>
+          <tr><td class="m">frontend</td><td class="m">axios</td><td class="m">1.20.0</td><td class="wrap">HTTP client, sole transport to the API</td></tr>
+          <tr><td class="m">build</td><td class="m">vite</td><td class="m">5.4.21</td><td class="wrap">Dev server and bundler</td></tr>
+          <tr><td class="m">build</td><td class="m">@vitejs/plugin-vue</td><td class="m">5.2.4</td><td class="wrap">Single-file-component compiler</td></tr>
+          <tr><td class="m">runtime</td><td class="m">CPython</td><td class="m">3.14.7</td><td class="wrap">Backend interpreter</td></tr>
+          <tr><td class="m">backend</td><td class="m">fastapi</td><td class="m">0.141.1</td><td class="wrap">Routing, DI, OpenAPI generation</td></tr>
+          <tr><td class="m">backend</td><td class="m">starlette</td><td class="m">1.6.0</td><td class="wrap">ASGI plumbing and CORS middleware</td></tr>
+          <tr><td class="m">backend</td><td class="m">pydantic</td><td class="m">2.13.4</td><td class="wrap">Response validation and serialisation</td></tr>
+          <tr><td class="m">backend</td><td class="m">uvicorn</td><td class="m">0.52.4</td><td class="wrap">ASGI server</td></tr>
+          <tr><td class="m">test</td><td class="m">pytest + TestClient</td><td class="m">&mdash;</td><td class="wrap">40 backend tests; not installed in this tree</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Cross-cutting client concerns</h3>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Concern</th><th>Implementation</th><th>Notes</th></tr></thead>
+        <tbody>
+          <tr>
+            <td class="m">i18n</td><td class="m">composables/useI18n.js</td>
+            <td class="wrap">English and Japanese. Dot-path lookup with English fallback; choice persisted to <code>localStorage</code>.</td>
+          </tr>
+          <tr>
+            <td class="m">currency</td><td class="m">utils/currency.js</td>
+            <td class="wrap">Derived from locale, not chosen independently — <code>ja &rarr; JPY</code>, everything else USD. Conversion is a hard-coded <code>USD_TO_JPY = 150</code>.</td>
+          </tr>
+          <tr>
+            <td class="m">auth</td><td class="m">composables/useAuth.js</td>
+            <td class="wrap">Presentation only. <code>isAuthenticated</code> is a literal <code>true</code>, the user record is a fixture, and <code>logout()</code> raises an <code>alert()</code>. No token, no guard, no server involvement.</td>
+          </tr>
+          <tr>
+            <td class="m">filters</td><td class="m">composables/useFilters.js</td>
+            <td class="wrap">Module-scope singleton shared by every view.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============================ 3 ============================ -->
+  <section>
+    <h2><span class="num">03</span> Data flow</h2>
+    <p class="lede">
+      Worked example: the operator narrows the filter bar to Tokyo, and the dashboard
+      re-reads. This is the only mutation direction that exists in the system — state flows
+      down and out, never back into storage.
+    </p>
+
+    <div class="tw">
+      <table>
+        <caption>Filter round trip, Tokyo / Q3-2025</caption>
+        <thead><tr><th class="m">#</th><th>Where</th><th>What happens</th></tr></thead>
+        <tbody>
+          <tr><td class="m">1</td><td class="m">FilterBar.vue</td><td class="wrap">Select writes to the shared ref <code>selectedLocation = 'Tokyo'</code>.</td></tr>
+          <tr><td class="m">2</td><td class="m">useFilters.js</td><td class="wrap">Because the refs are module-scope, every view observing them invalidates at once.</td></tr>
+          <tr><td class="m">3</td><td class="m">Dashboard.vue</td><td class="wrap">Reload calls <code>getCurrentFilters()</code>, which returns <code>{warehouse:'Tokyo', category:'all', status:'all', month:'Q3-2025'}</code>.</td></tr>
+          <tr><td class="m">4</td><td class="m">api.js</td><td class="wrap"><code>'all'</code> values are dropped; the survivors become <code>?warehouse=Tokyo&amp;month=Q3-2025</code>.</td></tr>
+          <tr><td class="m">5</td><td class="m">main.py</td><td class="wrap"><code>apply_filters()</code> matches warehouse exactly (case-sensitive), category and status case-insensitively.</td></tr>
+          <tr><td class="m">6</td><td class="m">main.py</td><td class="wrap"><code>filter_by_month()</code> expands <code>Q3-2025</code> through <code>QUARTER_MAP</code> to <code>['2025-07','2025-08','2025-09']</code>, then substring-matches <code>order_date</code>.</td></tr>
+          <tr><td class="m">7</td><td class="m">main.py</td><td class="wrap">Aggregates are computed per request — inventory value, low-stock count, pending orders, order value.</td></tr>
+          <tr><td class="m">8</td><td class="m">Pydantic</td><td class="wrap">Response models validate and serialise. <code>/api/dashboard/summary</code> is the exception: it returns a bare dict with no <code>response_model</code>.</td></tr>
+          <tr><td class="m">9</td><td class="m">Vue</td><td class="wrap">Raw rows land in <code>ref</code>s; every derived figure is a <code>computed</code>. Nothing is written back.</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Seed data and its dimensions</h3>
+    <div class="tw">
+      <table>
+        <thead><tr><th>File</th><th class="m">Records</th><th>Shape and filterable dimensions</th></tr></thead>
+        <tbody>
+          <tr><td class="m">orders.json</td><td class="m">250</td><td class="wrap">List. Spans 2025-01-02 to 2025-12-31. Status: Backordered, Delivered, Processing, Shipped.</td></tr>
+          <tr><td class="m">transactions.json</td><td class="m">56</td><td class="wrap">List. Warehouse values are <code>A</code>, <code>B</code>, <code>C</code> — a different vocabulary from every other file.</td></tr>
+          <tr><td class="m">inventory.json</td><td class="m">32</td><td class="wrap">List. Warehouses: London, San Francisco, Tokyo. Categories: Actuators, Circuit Boards, Controllers, Power Supplies, Sensors.</td></tr>
+          <tr><td class="m">demand_forecasts.json</td><td class="m">9</td><td class="wrap">List. No filter dimensions; returned whole.</td></tr>
+          <tr><td class="m">backlog_items.json</td><td class="m">4</td><td class="wrap">List. Decorated at request time with <code>has_purchase_order</code>.</td></tr>
+          <tr><td class="m">spending.json</td><td class="m">3 keys</td><td class="wrap">Object, split across three endpoints: summary, monthly, category.</td></tr>
+          <tr><td class="m">purchase_orders.json</td><td class="m">0</td><td class="wrap">Empty list. Nothing can write to it, so <code>has_purchase_order</code> is always <code>false</code>.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============================ 4 ============================ -->
+  <section>
+    <h2><span class="num">04</span> API surface</h2>
+    <p class="lede">
+      Enumerated from the running service's <code>/openapi.json</code>, then cross-referenced
+      against every call site in the client. The service is read-only: there is no POST, PATCH,
+      PUT or DELETE handler anywhere.
+    </p>
+
+    <div class="tw">
+      <table>
+        <caption>14 live routes &middot; 12 wired &middot; 2 reached by bypassing api.js &middot; 1 unused</caption>
+        <thead>
+          <tr><th class="m">Method</th><th>Path</th><th>Filters</th><th>Client entry point</th><th>Wiring</th></tr>
+        </thead>
+        <tbody>
+          <tr><td class="m">GET</td><td class="m">/</td><td class="m">&mdash;</td><td class="m">&mdash;</td><td><span class="mark m-info">unused</span></td></tr>
+          <tr><td class="m">GET</td><td class="m">/api/inventory</td><td class="m">warehouse, category</td><td class="m">api.getInventory</td><td><span class="mark m-ok">wired</span></td></tr>
+          <tr><td class="m">GET</td><td class="m">/api/inventory/{item_id}</td><td class="m">path param</td><td class="m">api.getInventoryItem</td><td><span class="mark m-ok">wired</span></td></tr>
+          <tr><td class="m">GET</td><td class="m">/api/orders</td><td class="m">warehouse, category, status, month</td><td class="m">api.getOrders</td><td><span class="mark m-ok">wired</span></td></tr>
+          <tr><td class="m">GET</td><td class="m">/api/orders/{order_id}</td><td class="m">path param</td><td class="m">api.getOrder</td><td><span class="mark m-ok">wired</span></td></tr>
+          <tr><td class="m">GET</td><td class="m">/api/demand</td><td class="m">&mdash;</td><td class="m">api.getDemandForecasts</td><td><span class="mark m-ok">wired</span></td></tr>
+          <tr><td class="m">GET</td><td class="m">/api/backlog</td><td class="m">&mdash;</td><td class="m">api.getBacklog</td><td><span class="mark m-ok">wired</span></td></tr>
+          <tr><td class="m">GET</td><td class="m">/api/dashboard/summary</td><td class="m">all four</td><td class="m">api.getDashboardSummary</td><td><span class="mark m-ok">wired</span></td></tr>
+          <tr><td class="m">GET</td><td class="m">/api/spending/summary</td><td class="m">&mdash;</td><td class="m">api.getSpendingSummary</td><td><span class="mark m-ok">wired</span></td></tr>
+          <tr><td class="m">GET</td><td class="m">/api/spending/monthly</td><td class="m">&mdash;</td><td class="m">api.getMonthlySpending</td><td><span class="mark m-ok">wired</span></td></tr>
+          <tr><td class="m">GET</td><td class="m">/api/spending/categories</td><td class="m">&mdash;</td><td class="m">api.getCategorySpending</td><td><span class="mark m-ok">wired</span></td></tr>
+          <tr><td class="m">GET</td><td class="m">/api/spending/transactions</td><td class="m">&mdash;</td><td class="m">api.getTransactions</td><td><span class="mark m-ok">wired</span></td></tr>
+          <tr><td class="m">GET</td><td class="m">/api/reports/quarterly</td><td class="m">&mdash;</td><td class="m">Reports.vue:156, direct axios</td><td><span class="mark m-warn">bypass</span></td></tr>
+          <tr><td class="m">GET</td><td class="m">/api/reports/monthly-trends</td><td class="m">&mdash;</td><td class="m">Reports.vue:162, direct axios</td><td><span class="mark m-warn">bypass</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>Client methods with no server route</h3>
+    <div class="tw">
+      <table>
+        <caption>Six of the 18 methods in api.js address endpoints that do not exist</caption>
+        <thead><tr><th class="m">Method</th><th>Path called</th><th>Client method</th><th>Result</th></tr></thead>
+        <tbody>
+          <tr><td class="m">GET</td><td class="m">/api/tasks</td><td class="m">api.getTasks</td><td><span class="mark m-bad">404, observed live</span></td></tr>
+          <tr><td class="m">POST</td><td class="m">/api/tasks</td><td class="m">api.createTask</td><td><span class="mark m-bad">404</span></td></tr>
+          <tr><td class="m">DELETE</td><td class="m">/api/tasks/{id}</td><td class="m">api.deleteTask</td><td><span class="mark m-bad">404</span></td></tr>
+          <tr><td class="m">PATCH</td><td class="m">/api/tasks/{id}</td><td class="m">api.toggleTask</td><td><span class="mark m-bad">404</span></td></tr>
+          <tr><td class="m">POST</td><td class="m">/api/purchase-orders</td><td class="m">api.createPurchaseOrder</td><td><span class="mark m-bad">404</span></td></tr>
+          <tr><td class="m">GET</td><td class="m">/api/purchase-orders/{id}</td><td class="m">api.getPurchaseOrderByBacklogItem</td><td><span class="mark m-bad">404</span></td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>View to endpoint map</h3>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Route</th><th>View</th><th class="m">LOC</th><th>Endpoints consumed</th></tr></thead>
+        <tbody>
+          <tr><td class="m">/</td><td class="m">Dashboard.vue</td><td class="m">1271</td><td class="wrap">dashboard/summary, inventory, orders, backlog</td></tr>
+          <tr><td class="m">/inventory</td><td class="m">Inventory.vue</td><td class="m">339</td><td class="wrap">inventory</td></tr>
+          <tr><td class="m">/orders</td><td class="m">Orders.vue</td><td class="m">279</td><td class="wrap">orders</td></tr>
+          <tr><td class="m">/spending</td><td class="m">Spending.vue</td><td class="m">852</td><td class="wrap">spending/summary, spending/monthly, spending/categories, spending/transactions, orders</td></tr>
+          <tr><td class="m">/demand</td><td class="m">Demand.vue</td><td class="m">369</td><td class="wrap">demand, inventory</td></tr>
+          <tr><td class="m">/reports</td><td class="m">Reports.vue</td><td class="m">488</td><td class="wrap">reports/quarterly, reports/monthly-trends</td></tr>
+          <tr><td class="m">&mdash;</td><td class="m">Backlog.vue</td><td class="m">152</td><td class="wrap"><span class="mark m-bad">unreachable</span> &nbsp;no route, no import</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <!-- ============================ 5 ============================ -->
+  <section>
+    <h2><span class="num">05</span> Verified gaps</h2>
+    <p class="lede">
+      Each item below was confirmed against the running service or by exhaustive grep, not
+      inferred. They are recorded here because they change how the diagram above should be read.
+    </p>
+
+    <div class="gap">
+      <h4>The task manager has no backend</h4>
+      <p>
+        <code>App.vue</code> calls <code>api.getTasks()</code> on mount, so a 404 is logged on every
+        cold load of every page. <code>TasksModal.vue</code> (621 LOC) emits add, toggle and delete
+        events that route to three more absent endpoints.
+      </p>
+      <p>
+        Visible tasks come from a bilingual fixture in <code>useAuth.js</code>, merged with the
+        always-empty API result. The UI therefore works while persisting nothing.
+      </p>
+    </div>
+
+    <div class="gap">
+      <h4>Purchase orders are modelled but not served</h4>
+      <p>
+        <code>server/main.py</code> defines <code>PurchaseOrder</code> and
+        <code>CreatePurchaseOrderRequest</code>, and <code>mock_data.py</code> loads
+        <code>purchase_orders.json</code>. No route references any of the three.
+      </p>
+      <p>
+        <code>/api/backlog</code> computes <code>has_purchase_order</code> against a list that is
+        empty and unwritable, so the flag is permanently <code>false</code>. The client's two
+        purchase-order methods 404.
+      </p>
+    </div>
+
+    <div class="gap">
+      <h4>Backlog.vue is unreachable</h4>
+      <p>
+        The router registers six paths and <code>/backlog</code> is not among them. Grep across
+        <code>client/src</code> finds no import of the view — the only match is
+        <code>BacklogDetailModal.vue</code>, a different file, pulled into
+        <code>Dashboard.vue:306</code>. The 152-line view is dead code.
+      </p>
+    </div>
+
+    <div class="gap amber">
+      <h4>Reports.vue bypasses the API boundary</h4>
+      <p>
+        Lines 156 and 162 call <code>axios.get()</code> against fully-qualified
+        <code>http://localhost:8001</code> URLs instead of adding methods to
+        <code>api.js</code>. The repo's own <code>client/CLAUDE.md</code> instructs the opposite
+        ("Centralize API calls"), and the hard-coded host makes this the one view that cannot
+        follow a base-URL change.
+      </p>
+    </div>
+
+    <div class="gap amber">
+      <h4>Two warehouse vocabularies</h4>
+      <p>
+        <code>inventory.json</code> and <code>orders.json</code> use city names — San Francisco,
+        London, Tokyo. <code>transactions.json</code> uses bare letters — A, B, C.
+      </p>
+      <p>
+        Latent rather than live: <code>/api/spending/transactions</code> accepts no filters today,
+        so nothing compares the two. Adding a warehouse filter there would silently return zero rows.
+      </p>
+    </div>
+
+    <div class="gap amber">
+      <h4>The test suite is smaller than documented</h4>
+      <p>
+        <code>tests/README.md</code> claims 51 tests and lists
+        <code>test_orders.py</code> at 15 of them. That file is absent. Three test files exist,
+        totalling <b>40</b> functions: dashboard 13, inventory 10, misc 17.
+      </p>
+      <p>
+        Orders carries the widest filter surface — four parameters plus quarter expansion — and is
+        the least covered part of the API.
+      </p>
+    </div>
+  </section>
+
+  <!-- ============================ 6 ============================ -->
+  <section>
+    <h2><span class="num">06</span> Repository map</h2>
+    <pre class="map"><b>inventory-management/</b>
+├── <b>client/</b>                        <span class="c">Vue 3 SPA, port 3000</span>
+│   ├── index.html                  <span class="c">mounts #app, loads /src/main.js</span>
+│   ├── vite.config.js              <span class="c">port pinned to 3000, no proxy</span>
+│   └── src/
+│       ├── main.js                 <span class="c">app bootstrap + 6 router routes</span>
+│       ├── App.vue                 <span class="c">chrome: nav, filter bar, modals</span>
+│       ├── api.js                  <span class="c">the only intended egress point</span>
+│       ├── views/                  <span class="c">7 files; Backlog.vue unreachable</span>
+│       ├── components/             <span class="c">9 files; 5 are detail modals</span>
+│       ├── composables/            <span class="c">useFilters, useI18n, useAuth</span>
+│       ├── locales/                <span class="c">en.js, ja.js</span>
+│       └── utils/currency.js       <span class="c">hard-coded USD_TO_JPY = 150</span>
+├── <b>server/</b>                        <span class="c">FastAPI service, port 8001</span>
+│   ├── main.py                     <span class="c">14 GET routes, 2 filter helpers</span>
+│   ├── mock_data.py                <span class="c">json.load at import &rarr; globals</span>
+│   ├── generate_data.py            <span class="c">regenerates the JSON fixtures</span>
+│   └── data/                       <span class="c">7 JSON files, the system of record</span>
+├── <b>tests/</b>
+│   └── backend/                    <span class="c">40 tests via FastAPI TestClient</span>
+├── <b>scripts/</b>                       <span class="c">start.sh / stop.sh, both assume uv</span>
+├── <b>docs/</b>                          <span class="c">screenshot + this page</span>
+└── <b>.claude/</b>                       <span class="c">3 agents, 6 commands, 1 skill, 1 hook</span>
+</pre>
+
+    <h3>Local operation</h3>
+    <div class="tw">
+      <table>
+        <thead><tr><th>Concern</th><th>Detail</th></tr></thead>
+        <tbody>
+          <tr><td class="m">start</td><td class="wrap"><code>scripts/start.sh</code> launches both processes and logs to <code>/tmp/inventory-*.log</code>. It invokes <code>uv</code>, which is not installed on this machine; the backend here runs from a stdlib venv at <code>server/.venv</code>.</td></tr>
+          <tr><td class="m">API docs</td><td class="wrap">FastAPI serves Swagger UI at <code>:8001/docs</code> and the raw schema at <code>:8001/openapi.json</code>.</td></tr>
+          <tr><td class="m">agent tooling</td><td class="wrap"><code>.mcp.json</code> registers Playwright and GitHub MCP servers. The GitHub entry expects <code>GITHUB_PERSONAL_ACCESS_TOKEN</code> in the environment.</td></tr>
+          <tr><td class="m">persistence</td><td class="wrap">None. Editing a file under <code>server/data/</code> requires a backend restart to take effect.</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </section>
+
+  <footer>
+    Compiled by reading the source directly and querying the running service on port 8001.
+    Route list taken from <code>/openapi.json</code>; versions from <code>server/.venv</code> and
+    <code>client/node_modules</code>; record counts from the JSON fixtures. Static page, no
+    build step and no network requests.
+  </footer>
+
+</div>
+</body>
+</html>
