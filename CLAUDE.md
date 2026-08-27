@@ -13,6 +13,9 @@ Use the Task tool with these specialized subagents for appropriate tasks:
   - Examples: Creating components, fixing reactivity issues, performance optimization, complex state management
   - **MANDATORY RULE: ANY time you need to create or significantly modify a .vue file, you MUST delegate to vue-expert**
 - **code-reviewer**: Use after writing significant code to review quality and best practices
+- **debugger**: Use to investigate runtime errors, read stack traces, and diagnose failing endpoints or views
+  - Examples: 500s from the API, Pydantic ValidationErrors, `undefined`/`NaN` in the UI, failing pytest runs
+  - Diagnoses only - it reports a root cause and a proposed diff; apply the fix yourself or via vue-expert
 - **Explore**: Use for understanding codebase structure, searching for patterns, or answering questions about how components work
 - **general-purpose**: Use for complex multi-step tasks or when other agents don't fit
 
@@ -74,3 +77,6 @@ npm install && npm run dev
 - Status: green/blue/yellow/red
 - Charts: Custom SVG, CSS Grid for layouts
 - No emojis in UI
+
+## Code Documentation
+- Always document non-obvious logic changes with comments
