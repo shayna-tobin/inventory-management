@@ -1,6 +1,7 @@
 from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
+from datetime import date
 from pydantic import BaseModel
 from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders, tasks
 
@@ -208,6 +209,42 @@ def get_backlog():
         item_dict["has_purchase_order"] = has_po
         result.append(item_dict)
     return result
+
+@app.get("/api/purchase-orders", response_model=List[PurchaseOrder])
+def get_purchase_orders(backlog_item_id: Optional[str] = None):
+    """Get purchase orders, optionally scoped to a single backlog item"""
+    if backlog_item_id:
+        return [po for po in purchase_orders if po["backlog_item_id"] == backlog_item_id]
+    return purchase_orders
+
+@app.post("/api/purchase-orders", response_model=PurchaseOrder, status_code=201)
+def create_purchase_order(request: CreatePurchaseOrderRequest):
+    """Raise a purchase order against a backlog item"""
+    if not any(item["id"] == request.backlog_item_id for item in backlog_items):
+        raise HTTPException(status_code=404, detail="Backlog item not found")
+
+    if any(po["backlog_item_id"] == request.backlog_item_id for po in purchase_orders):
+        raise HTTPException(
+            status_code=409,
+            detail="A purchase order already exists for this backlog item"
+        )
+
+    if request.quantity <= 0:
+        raise HTTPException(status_code=422, detail="Quantity must be greater than zero")
+
+    purchase_order = {
+        "id": next_id(purchase_orders, "PO"),
+        "backlog_item_id": request.backlog_item_id,
+        "supplier_name": request.supplier_name,
+        "quantity": request.quantity,
+        "unit_cost": request.unit_cost,
+        "expected_delivery_date": request.expected_delivery_date,
+        "status": "Pending",
+        "created_date": date.today().isoformat(),
+        "notes": request.notes
+    }
+    purchase_orders.append(purchase_order)
+    return purchase_order
 
 @app.get("/api/dashboard/summary")
 def get_dashboard_summary(

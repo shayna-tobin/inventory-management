@@ -94,6 +94,15 @@ export const api = {
     return response.data
   },
 
+  async getPurchaseOrders(backlogItemId) {
+    const params = new URLSearchParams()
+    if (backlogItemId) {
+      params.append('backlog_item_id', backlogItemId)
+    }
+    const response = await axios.get(`${API_BASE_URL}/purchase-orders?${params}`)
+    return response.data
+  },
+
   async createPurchaseOrder(purchaseOrderData) {
     const response = await axios.post(`${API_BASE_URL}/purchase-orders`, purchaseOrderData)
     return response.data
