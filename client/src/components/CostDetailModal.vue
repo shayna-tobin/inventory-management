@@ -299,7 +299,7 @@ const close = () => {
 }
 
 .cost-item.operational .cost-icon {
-  background: #8b5cf6;
+  background: var(--series-2);
   color: white;
 }
 

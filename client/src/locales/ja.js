@@ -6,13 +6,27 @@ export default {
     orders: '注文',
     finance: '財務',
     demandForecast: '需要予測',
+    reports: 'レポート',
     companyName: '触媒コンポーネンツ',
-    subtitle: '在庫管理システム'
+    subtitle: '在庫管理システム',
+    primary: 'メインナビゲーション',
+    openMenu: 'ナビゲーションを開く',
+    collapseNav: 'ナビゲーションを折りたたむ',
+    expandNav: 'ナビゲーションを展開する'
   },
 
   // Dashboard
   dashboard: {
     title: '概要',
+    stock: {
+      title: '発注点に対する在庫',
+      note: '発注点に達している、または近い品目',
+      allHealthy: '追跡中のすべての品目が発注点を上回っています。',
+      reorder: '発注点',
+      below: '発注点未満',
+      near: '発注点に近い',
+      coverage: '充足度'
+    },
     kpi: {
       title: '主要業績評価指標',
       inventoryTurnover: '在庫回転率',

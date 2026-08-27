@@ -536,10 +536,10 @@ export default {
   border-radius: 3px;
 }
 
-.legend-dot.procurement { background: #3b82f6; }
-.legend-dot.operational { background: #8b5cf6; }
-.legend-dot.labor { background: #10b981; }
-.legend-dot.overhead { background: #f59e0b; }
+.legend-dot.procurement { background: var(--series-1); }
+.legend-dot.operational { background: var(--series-2); }
+.legend-dot.labor { background: var(--series-3); }
+.legend-dot.overhead { background: var(--series-4); }
 .legend-dot.revenue-color { background: #0f172a; }
 .legend-dot.cost-color { background: #ef4444; }
 
@@ -676,10 +676,10 @@ export default {
   border-radius: 6px 6px 0 0;
 }
 
-.bar-segment.procurement { background: #3b82f6; }
-.bar-segment.operational { background: #8b5cf6; }
-.bar-segment.labor { background: #10b981; }
-.bar-segment.overhead { background: #f59e0b; }
+.bar-segment.procurement { background: var(--series-1); }
+.bar-segment.operational { background: var(--series-2); }
+.bar-segment.labor { background: var(--series-3); }
+.bar-segment.overhead { background: var(--series-4); }
 
 .bar-segment:hover {
   opacity: 0.8;

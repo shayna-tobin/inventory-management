@@ -101,94 +101,97 @@ export default {
 </script>
 
 <style scoped>
+/* The content area's sticky metadata strip. Reads like the header block of a
+   datasheet: labelled fields, mono values, hairline rule underneath.
+   Sticks to `main` (its scroll container), so it needs no offset of its own
+   and no centring wrapper — the sidebar does the horizontal work. */
 .filters-bar {
-  background: #f8fafc;
-  border-bottom: 1px solid #e2e8f0;
-  padding: 0.75rem 0;
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+  padding: var(--s3) var(--s6);
   position: sticky;
-  top: 70px;
-  z-index: 90;
+  top: 0;
+  z-index: var(--z-sticky);
 }
 
 .filters-container {
-  max-width: 1600px;
-  margin: 0 auto;
-  padding: 0 2rem;
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--s4);
 }
 
 .filters-grid {
   display: flex;
   align-items: center;
-  gap: 1rem;
+  gap: var(--s5);
   flex: 1;
+  flex-wrap: wrap;
 }
 
 .filter-group {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
+  gap: var(--s2);
 }
 
 .filter-group label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #64748b;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.09em;
+  color: var(--ink-3);
   white-space: nowrap;
 }
 
 .filter-select {
-  padding: 0.4rem 0.75rem;
-  border: 1px solid #cbd5e1;
-  border-radius: 6px;
-  font-size: 0.813rem;
-  color: #0f172a;
-  background: white;
-  cursor: pointer;
-  transition: all 0.2s;
+  padding: var(--s1) var(--s2);
+  border: 1px solid transparent;
+  border-bottom-color: var(--rule);
+  border-radius: var(--r1);
+  font-family: var(--mono);
+  font-size: 0.8125rem;
   font-weight: 500;
-  min-width: 140px;
+  color: var(--ink);
+  background: transparent;
+  cursor: pointer;
+  min-width: 116px;
 }
 
-.filter-select:hover {
-  border-color: #94a3b8;
-}
+.filter-select:hover { background: var(--panel); border-bottom-color: var(--ink-3); }
 
-.filter-select:focus {
-  outline: none;
-  border-color: #3b82f6;
-  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+.filter-select:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
 }
 
 .reset-filters-btn {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0.4rem;
-  background: white;
-  border: 1px solid #e2e8f0;
-  border-radius: 6px;
-  color: #64748b;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--r1);
+  color: var(--ink-2);
   cursor: pointer;
-  transition: all 0.2s;
   flex-shrink: 0;
 }
 
 .reset-filters-btn:hover:not(:disabled) {
-  background: #f8fafc;
-  border-color: #cbd5e1;
-  color: #0f172a;
+  background: var(--panel);
+  color: var(--ink);
 }
 
-.reset-filters-btn:disabled {
-  opacity: 0.3;
-  cursor: not-allowed;
-}
+.reset-filters-btn:disabled { opacity: 0.3; cursor: not-allowed; }
+.reset-filters-btn svg { width: 15px; height: 15px; }
 
-.reset-filters-btn svg {
-  width: 18px;
-  height: 18px;
+@media (max-width: 1199px) { .filters-bar { padding: var(--s3) var(--s5); } }
+@media (max-width: 767px) {
+  .filters-bar { padding: var(--s3) var(--s4); }
+  .filters-grid { gap: var(--s3); }
+  .filter-select { min-width: 96px; }
 }
 </style>
