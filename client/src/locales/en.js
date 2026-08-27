@@ -125,6 +125,7 @@ export default {
     avgOrderValue: 'Avg Order Value',
     onTimeDelivery: 'On-Time Delivery',
     itemsCount: '{count} items',
+    itemsCount_one: '{count} item',
     quantity: 'Qty',
     table: {
       orderNumber: 'Order Number',
@@ -189,6 +190,7 @@ export default {
     stableDemand: 'Stable Demand',
     decreasingDemand: 'Decreasing Demand',
     itemsCount: '{count} items',
+    itemsCount_one: '{count} item',
     more: 'more...',
     demandForecasts: 'Demand Forecasts',
     table: {
