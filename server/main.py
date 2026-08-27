@@ -286,8 +286,21 @@ def get_monthly_spending():
 
 @app.get("/api/spending/categories")
 def get_category_spending():
-    """Get spending by category"""
-    return category_spending
+    """Get spending by category
+
+    The percentage is derived from the amounts rather than read off the source
+    data, where it was hardcoded and inconsistent with them (the four values
+    summed to 123.6%, and Components showed a smaller share than Raw Materials
+    despite a larger amount).
+    """
+    total = sum(category["amount"] for category in category_spending)
+
+    result = []
+    for category in category_spending:
+        entry = dict(category)
+        entry["percentage"] = round((entry["amount"] / total) * 100, 1) if total else 0.0
+        result.append(entry)
+    return result
 
 @app.get("/api/spending/transactions")
 def get_recent_transactions():
