@@ -249,7 +249,7 @@
                   </td>
                   <td>
                     <button
-                      v-if="!item.purchase_order_id"
+                      v-if="!item.has_purchase_order"
                       @click.stop="openPOModal(item)"
                       class="po-button create"
                     >
@@ -343,6 +343,7 @@ import { useI18n } from '../composables/useI18n'
 import { formatCurrency } from '../utils/currency'
 import ProductDetailModal from '../components/ProductDetailModal.vue'
 import BacklogDetailModal from '../components/BacklogDetailModal.vue'
+import PurchaseOrderModal from '../components/PurchaseOrderModal.vue'
 import ThresholdScale from '../components/ThresholdScale.vue'
 
 export default {
@@ -350,6 +351,7 @@ export default {
   components: {
     ProductDetailModal,
     BacklogDetailModal,
+    PurchaseOrderModal,
     ThresholdScale,
   },
   setup() {
@@ -721,11 +723,14 @@ export default {
     }
 
     const handlePOCreated = (poData) => {
-      // Update the backlog item with the new PO ID
+      // Update the backlog item with the new PO ID. has_purchase_order is the
+      // flag the API sends and the row's Create/View button reads, so set it
+      // here too - otherwise the row keeps offering "Create PO" until reload.
       const item = allBacklogItems.value.find(b => b.id === poData.backlog_item_id)
       if (item) {
         item.purchase_order_id = poData.id
         item.purchase_order = poData
+        item.has_purchase_order = true
       }
       showPOModal.value = false
     }
