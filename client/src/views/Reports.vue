@@ -381,14 +381,14 @@ export default {
 
 .bar {
   width: 100%;
-  background: linear-gradient(to top, #3b82f6, #60a5fa);
+  background: var(--series-1);
   border-radius: 4px 4px 0 0;
   transition: all 0.3s;
   cursor: pointer;
 }
 
 .bar:hover {
-  background: linear-gradient(to top, #2563eb, #3b82f6);
+  background: var(--series-2);
 }
 
 .bar-label {
@@ -413,7 +413,7 @@ export default {
   border-radius: 12px;
   padding: 1.5rem;
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.1);
-  border-left: 4px solid #3b82f6;
+  border-left: 4px solid var(--accent);
 }
 
 .stat-label {
@@ -436,27 +436,27 @@ export default {
 }
 
 .badge.success {
-  background: #dcfce7;
-  color: #166534;
+  background: var(--ok-wash);
+  color: var(--ok);
 }
 
 .badge.warning {
-  background: #fef3c7;
-  color: #92400e;
+  background: var(--warn-wash);
+  color: var(--warn);
 }
 
 .badge.danger {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--alert-wash);
+  color: var(--alert);
 }
 
 .positive-change {
-  color: #16a34a;
+  color: var(--ok);
   font-weight: 600;
 }
 
 .negative-change {
-  color: #dc2626;
+  color: var(--alert);
   font-weight: 600;
 }
 
@@ -467,8 +467,8 @@ export default {
 }
 
 .error {
-  background: #fee2e2;
-  color: #991b1b;
+  background: var(--alert-wash);
+  color: var(--alert);
   padding: 1rem;
   border-radius: 8px;
   margin: 1rem 0;
