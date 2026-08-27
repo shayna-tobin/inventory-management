@@ -58,6 +58,7 @@
       <div class="side__foot">
         <LanguageSwitcher />
         <ProfileMenu
+          :tasks="tasks"
           @show-profile-details="showProfileDetails = true"
           @show-tasks="showTasks = true"
         />
