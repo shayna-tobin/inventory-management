@@ -204,6 +204,41 @@ class TestSpendingEndpoints:
             category_data = data[0]
             assert "category" in category_data or "name" in category_data
 
+    def test_category_spending_percentages_sum_to_100(self, client):
+        """Test that category shares add up to the whole."""
+        response = client.get("/api/spending/categories")
+        data = response.json()
+
+        total_percentage = sum(category["percentage"] for category in data)
+
+        # Each share is rounded to 1dp, so allow a little rounding drift
+        assert abs(total_percentage - 100) < 0.5, \
+            f"Category percentages sum to {total_percentage}, expected ~100"
+
+    def test_category_spending_percentages_match_amounts(self, client):
+        """Test that each percentage is derived from its own amount."""
+        response = client.get("/api/spending/categories")
+        data = response.json()
+
+        total_amount = sum(category["amount"] for category in data)
+        assert total_amount > 0
+
+        for category in data:
+            expected = round((category["amount"] / total_amount) * 100, 1)
+            assert abs(category["percentage"] - expected) < 0.05, \
+                f"{category['category']} reports {category['percentage']}%, expected {expected}%"
+
+    def test_category_spending_ranks_by_amount(self, client):
+        """Test that a larger amount never shows a smaller share."""
+        response = client.get("/api/spending/categories")
+        data = response.json()
+
+        by_amount = sorted(data, key=lambda c: c["amount"])
+        percentages = [category["percentage"] for category in by_amount]
+
+        assert percentages == sorted(percentages), \
+            "Categories ordered by amount should also be ordered by percentage"
+
     def test_get_recent_transactions(self, client):
         """Test getting recent transactions."""
         response = client.get("/api/spending/transactions")

@@ -6,13 +6,27 @@ export default {
     orders: 'Orders',
     finance: 'Finance',
     demandForecast: 'Demand Forecast',
+    reports: 'Reports',
     companyName: 'Catalyst Components',
-    subtitle: 'Inventory Management System'
+    subtitle: 'Inventory Management System',
+    primary: 'Main navigation',
+    openMenu: 'Open navigation',
+    collapseNav: 'Collapse navigation',
+    expandNav: 'Expand navigation'
   },
 
   // Dashboard
   dashboard: {
     title: 'Overview',
+    stock: {
+      title: 'Stock against reorder point',
+      note: 'At or near the reorder mark',
+      allHealthy: 'Every tracked item is above its reorder point.',
+      reorder: 'reorder',
+      below: 'below reorder',
+      near: 'near reorder',
+      coverage: 'Coverage'
+    },
     kpi: {
       title: 'Key Performance Indicators',
       inventoryTurnover: 'Inventory Turnover Rate',
@@ -111,6 +125,7 @@ export default {
     avgOrderValue: 'Avg Order Value',
     onTimeDelivery: 'On-Time Delivery',
     itemsCount: '{count} items',
+    itemsCount_one: '{count} item',
     quantity: 'Qty',
     table: {
       orderNumber: 'Order Number',
@@ -175,6 +190,7 @@ export default {
     stableDemand: 'Stable Demand',
     decreasingDemand: 'Decreasing Demand',
     itemsCount: '{count} items',
+    itemsCount_one: '{count} item',
     more: 'more...',
     demandForecasts: 'Demand Forecasts',
     table: {

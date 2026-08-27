@@ -7,74 +7,104 @@
     <div v-if="loading" class="loading">{{ t('common.loading') }}</div>
     <div v-else-if="error" class="error">{{ error }}</div>
     <div v-else>
-      <!-- Key Performance Indicators -->
+      <!-- Key indicators. Each figure sits on a scale against its goal, so
+           "off target" reads as a position rather than a coloured number. -->
       <div class="kpi-section">
         <h3 class="section-title">{{ t('dashboard.kpi.title') }}</h3>
         <div class="kpi-grid">
           <div class="kpi-card">
-            <div class="kpi-header">
-              <span class="kpi-label">{{ t('dashboard.kpi.inventoryTurnover') }}</span>
-            </div>
+            <div class="kpi-label">{{ t('dashboard.kpi.inventoryTurnover') }}</div>
             <div class="kpi-value">4.2</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: 4.5 (-6.67%)</div>
-            <div class="kpi-progress-bar">
-              <div class="kpi-progress" style="width: 93.33%"></div>
-            </div>
+            <ThresholdScale
+              :value="4.2"
+              :reference="4.5"
+              :ref-label="`${t('dashboard.kpi.goal')} 4.5`"
+              :state-label="deltaLabel(4.2, 4.5)"
+            />
           </div>
 
           <div class="kpi-card">
-            <div class="kpi-header">
-              <span class="kpi-label">{{ t('dashboard.kpi.ordersFulfilled') }}</span>
-            </div>
+            <div class="kpi-label">{{ t('dashboard.kpi.ordersFulfilled') }}</div>
             <div class="kpi-value">{{ ordersData.fulfilled }}</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: {{ ordersData.goal }} ({{ calculatePercentage(ordersData.fulfilled, ordersData.goal) }}%)</div>
-            <div class="kpi-progress-bar">
-              <div class="kpi-progress" :style="{ width: calculatePercentage(ordersData.fulfilled, ordersData.goal) + '%' }"></div>
-            </div>
+            <ThresholdScale
+              :value="ordersData.fulfilled"
+              :reference="ordersData.goal"
+              :ref-label="`${t('dashboard.kpi.goal')} ${ordersData.goal}`"
+              :state-label="deltaLabel(ordersData.fulfilled, ordersData.goal)"
+            />
           </div>
 
           <div class="kpi-card">
-            <div class="kpi-header">
-              <span class="kpi-label">{{ t('dashboard.kpi.orderFillRate') }}</span>
-            </div>
+            <div class="kpi-label">{{ t('dashboard.kpi.orderFillRate') }}</div>
             <div class="kpi-value">{{ fillRate }}%</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: 95% ({{ fillRate - 95 > 0 ? '+' : '' }}{{ (fillRate - 95).toFixed(2) }}%)</div>
-            <div class="kpi-progress-bar">
-              <div class="kpi-progress success" :style="{ width: (fillRate / 95 * 100) + '%' }"></div>
-            </div>
+            <ThresholdScale
+              :value="fillRate"
+              :reference="95"
+              :ref-label="`${t('dashboard.kpi.goal')} 95%`"
+              :state-label="deltaLabel(fillRate, 95)"
+            />
           </div>
 
           <div class="kpi-card">
-            <div class="kpi-header">
-              <span class="kpi-label">{{ t(selectedPeriod === 'all' ? 'dashboard.kpi.revenueYTD' : 'dashboard.kpi.revenueMTD') }}</span>
-            </div>
-            <div class="kpi-value">{{ formatCurrency(Math.round(summary.total_orders_value), selectedCurrency) }}</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: {{ formatCurrency(revenueGoal, selectedCurrency) }} ({{ summary.total_orders_value > revenueGoal ? '+' : '' }}{{ ((summary.total_orders_value / revenueGoal - 1) * 100).toFixed(1) }}%)</div>
-            <div class="kpi-progress-bar">
-              <div class="kpi-progress" :style="{ width: Math.min((summary.total_orders_value / revenueGoal * 100), 100) + '%' }"></div>
-            </div>
+            <div class="kpi-label">{{ t(selectedPeriod === 'all' ? 'dashboard.kpi.revenueYTD' : 'dashboard.kpi.revenueMTD') }}</div>
+            <div class="kpi-value">{{ formatCurrency(Math.round(summary.total_orders_value || 0), selectedCurrency) }}</div>
+            <ThresholdScale
+              :value="summary.total_orders_value || 0"
+              :reference="revenueGoal"
+              :ref-label="`${t('dashboard.kpi.goal')} ${formatCurrency(revenueGoal, selectedCurrency)}`"
+              :state-label="deltaLabel(summary.total_orders_value || 0, revenueGoal)"
+            />
           </div>
 
           <div class="kpi-card">
-            <div class="kpi-header">
-              <span class="kpi-label">{{ t('dashboard.kpi.avgProcessingTime') }}</span>
-            </div>
+            <div class="kpi-label">{{ t('dashboard.kpi.avgProcessingTime') }}</div>
             <div class="kpi-value">2.8</div>
-            <div class="kpi-goal">{{ t('dashboard.kpi.goal') }}: 3.0 (-6.67%)</div>
-            <div class="kpi-progress-bar">
-              <div class="kpi-progress success" style="width: 93.33%"></div>
-            </div>
+            <ThresholdScale
+              :value="2.8"
+              :reference="3.0"
+              :higher-is-better="false"
+              :ref-label="`${t('dashboard.kpi.goal')} 3.0`"
+              :state-label="deltaLabel(2.8, 3.0)"
+            />
           </div>
         </div>
       </div>
 
-      <!-- Summary Section -->
-      <div class="summary-section">
-        <h3 class="section-title">{{ t('dashboard.summary.title') }}</h3>
-      </div>
-
       <!-- Charts Grid -->
       <div class="charts-grid">
+        <!-- Stock against reorder point. The signature scale on real data:
+             on-hand vs the reorder mark, coloured only once it is breached. -->
+        <div class="card chart-card full-width">
+          <div class="card-header">
+            <h3 class="card-title">{{ t('dashboard.stock.title') }} ({{ lowStockItems.length }})</h3>
+            <span class="card-note">{{ t('dashboard.stock.note') }}</span>
+          </div>
+          <div v-if="lowStockItems.length === 0" class="no-data">
+            {{ t('dashboard.stock.allHealthy') }}
+          </div>
+          <div v-else class="stock-list">
+            <div v-for="item in lowStockItems" :key="item.sku" class="stock-row">
+              <div class="stock-id">
+                <span class="stock-sku">{{ item.sku }}</span>
+                <span class="stock-loc">{{ item.location }}</span>
+              </div>
+              <div class="stock-name">{{ translateProductName(item.name) }}</div>
+              <div class="stock-qty">
+                {{ item.quantity_on_hand }}<span class="stock-unit">ea</span>
+              </div>
+              <ThresholdScale
+                class="stock-scale"
+                :value="item.quantity_on_hand"
+                :reference="item.reorder_point"
+                :ref-label="`${t('dashboard.stock.reorder')} ${item.reorder_point}`"
+                :state-label="item.quantity_on_hand <= item.reorder_point
+                  ? t('dashboard.stock.below')
+                  : t('dashboard.stock.near')"
+              />
+            </div>
+          </div>
+        </div>
+
         <!-- Order Health Dashboard -->
         <div class="card chart-card">
           <div class="card-header">
@@ -85,19 +115,19 @@
               <!-- Left: Donut Chart -->
               <div class="order-health-chart">
                 <svg viewBox="0 0 200 200" class="donut-svg-compact">
-                  <circle cx="100" cy="100" r="65" fill="none" stroke="#e2e8f0" stroke-width="25"/>
-                  <circle cx="100" cy="100" r="65" fill="none" stroke="#10b981" stroke-width="25"
+                  <circle cx="100" cy="100" r="65" fill="none" stroke="var(--rule-2)" stroke-width="25"/>
+                  <circle cx="100" cy="100" r="65" fill="none" stroke="var(--ok)" stroke-width="25"
                     :stroke-dasharray="`${getCircleSegment(statusData.delivered)} 408`"
                     stroke-dashoffset="0" transform="rotate(-90 100 100)"/>
-                  <circle cx="100" cy="100" r="65" fill="none" stroke="#3b82f6" stroke-width="25"
+                  <circle cx="100" cy="100" r="65" fill="none" stroke="var(--accent)" stroke-width="25"
                     :stroke-dasharray="`${getCircleSegment(statusData.shipped)} 408`"
                     :stroke-dashoffset="`-${getCircleSegment(statusData.delivered)}`"
                     transform="rotate(-90 100 100)"/>
-                  <circle cx="100" cy="100" r="65" fill="none" stroke="#f59e0b" stroke-width="25"
+                  <circle cx="100" cy="100" r="65" fill="none" stroke="var(--warn)" stroke-width="25"
                     :stroke-dasharray="`${getCircleSegment(statusData.processing)} 408`"
                     :stroke-dashoffset="`-${getCircleSegment(statusData.delivered) + getCircleSegment(statusData.shipped)}`"
                     transform="rotate(-90 100 100)"/>
-                  <circle cx="100" cy="100" r="65" fill="none" stroke="#ef4444" stroke-width="25"
+                  <circle cx="100" cy="100" r="65" fill="none" stroke="var(--alert)" stroke-width="25"
                     :stroke-dasharray="`${getCircleSegment(statusData.backordered)} 408`"
                     :stroke-dashoffset="`-${getCircleSegment(statusData.delivered) + getCircleSegment(statusData.shipped) + getCircleSegment(statusData.processing)}`"
                     transform="rotate(-90 100 100)"/>
@@ -105,10 +135,10 @@
                   <text x="100" y="120" text-anchor="middle" class="donut-center-value">{{ orderHealthMetrics.totalOrders }}</text>
                 </svg>
                 <div class="donut-legend-compact">
-                  <div class="legend-item-compact"><span class="legend-dot" style="background: #10b981"></span>{{ t('status.delivered') }}</div>
-                  <div class="legend-item-compact"><span class="legend-dot" style="background: #3b82f6"></span>{{ t('status.shipped') }}</div>
-                  <div class="legend-item-compact"><span class="legend-dot" style="background: #f59e0b"></span>{{ t('status.processing') }}</div>
-                  <div class="legend-item-compact"><span class="legend-dot" style="background: #ef4444"></span>{{ t('status.backordered') }}</div>
+                  <div class="legend-item-compact"><span class="legend-dot" style="background: var(--ok)"></span>{{ t('status.delivered') }}</div>
+                  <div class="legend-item-compact"><span class="legend-dot" style="background: var(--accent)"></span>{{ t('status.shipped') }}</div>
+                  <div class="legend-item-compact"><span class="legend-dot" style="background: var(--warn)"></span>{{ t('status.processing') }}</div>
+                  <div class="legend-item-compact"><span class="legend-dot" style="background: var(--alert)"></span>{{ t('status.backordered') }}</div>
                 </div>
               </div>
 
@@ -178,6 +208,7 @@
                   <th>{{ t('dashboard.inventoryShortages.quantityNeeded') }}</th>
                   <th>{{ t('dashboard.inventoryShortages.quantityAvailable') }}</th>
                   <th>{{ t('dashboard.inventoryShortages.shortage') }}</th>
+                  <th>{{ t('dashboard.stock.coverage') }}</th>
                   <th>{{ t('dashboard.inventoryShortages.daysDelayed') }}</th>
                   <th>{{ t('dashboard.inventoryShortages.priority') }}</th>
                   <th>Actions</th>
@@ -198,8 +229,16 @@
                       {{ Math.abs(item.quantity_needed - item.quantity_available) }} {{ t('dashboard.inventoryShortages.unitsShort') }}
                     </span>
                   </td>
+                  <td>
+                    <ThresholdScale
+                      class="row-scale"
+                      :value="item.quantity_available"
+                      :reference="item.quantity_needed"
+                      :caption="false"
+                    />
+                  </td>
                   <td @click="showBacklogDetail(item)" style="cursor: pointer;">
-                    <span :style="{ color: item.days_delayed > 7 ? '#ef4444' : '#f59e0b', fontWeight: 600 }">
+                    <span :style="{ color: item.days_delayed > 7 ? 'var(--alert)' : 'var(--warn)', fontWeight: 600 }">
                       {{ item.days_delayed }} {{ t('dashboard.inventoryShortages.days') }}
                     </span>
                   </td>
@@ -210,7 +249,7 @@
                   </td>
                   <td>
                     <button
-                      v-if="!item.purchase_order_id"
+                      v-if="!item.has_purchase_order"
                       @click.stop="openPOModal(item)"
                       class="po-button create"
                     >
@@ -304,12 +343,16 @@ import { useI18n } from '../composables/useI18n'
 import { formatCurrency } from '../utils/currency'
 import ProductDetailModal from '../components/ProductDetailModal.vue'
 import BacklogDetailModal from '../components/BacklogDetailModal.vue'
+import PurchaseOrderModal from '../components/PurchaseOrderModal.vue'
+import ThresholdScale from '../components/ThresholdScale.vue'
 
 export default {
   name: 'Dashboard',
   components: {
     ProductDetailModal,
     BacklogDetailModal,
+    PurchaseOrderModal,
+    ThresholdScale,
   },
   setup() {
     const { t, currentCurrency, translateProductName, translateWarehouse } = useI18n()
@@ -409,7 +452,7 @@ export default {
       const categoryMap = {}
 
       // Use a single neutral slate/gray color for all categories
-      const singleColor = '#64748b' // Neutral slate gray color
+      const singleColor = 'var(--ink-3)' // token-driven; bars are neutral by design
 
       // Get SKUs from orders in the filtered time period
       const orderedSkus = new Set()
@@ -558,6 +601,23 @@ export default {
       return allBacklogItems.value.filter(b => validSkus.has(b.item_sku))
     })
 
+    // Signed percentage against a reference, for the scale captions.
+    const deltaLabel = (value, reference) => {
+      if (!reference) return ''
+      const pct = (value / reference - 1) * 100
+      return `${pct > 0 ? '+' : ''}${pct.toFixed(1)}%`
+    }
+
+    // Anything at or within 15% of its reorder point, worst first. Same 15%
+    // margin ThresholdScale uses to decide warn vs alert, so the panel and the
+    // bars never disagree about what counts as close.
+    const lowStockItems = computed(() => {
+      return inventoryItems.value
+        .filter(i => i.reorder_point > 0 && i.quantity_on_hand <= i.reorder_point * 1.15)
+        .sort((a, b) => (a.quantity_on_hand / a.reorder_point) - (b.quantity_on_hand / b.reorder_point))
+        .slice(0, 6)
+    })
+
     const loadData = async () => {
       try {
         loading.value = true
@@ -663,11 +723,14 @@ export default {
     }
 
     const handlePOCreated = (poData) => {
-      // Update the backlog item with the new PO ID
+      // Update the backlog item with the new PO ID. has_purchase_order is the
+      // flag the API sends and the row's Create/View button reads, so set it
+      // here too - otherwise the row keeps offering "Create PO" until reload.
       const item = allBacklogItems.value.find(b => b.id === poData.backlog_item_id)
       if (item) {
         item.purchase_order_id = poData.id
         item.purchase_order = poData
+        item.has_purchase_order = true
       }
       showPOModal.value = false
     }
@@ -681,6 +744,8 @@ export default {
 
     return {
       t,
+      deltaLabel,
+      lowStockItems,
       loading,
       error,
       summary,
@@ -727,545 +792,287 @@ export default {
 </script>
 
 <style scoped>
-.page-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  margin-bottom: 1rem;
-}
-
-.header-meta {
-  font-size: 0.813rem;
-  color: #64748b;
-}
-
-.kpi-section {
-  margin-bottom: 1.5rem;
-}
+/* Dashboard: datasheet framing over the global component library in App.vue.
+   Dead rules dropped in this pass: the unused line-chart block, the tasks UI
+   that now lives in TasksModal.vue, the pre-ThresholdScale kpi-progress bars,
+   and the non-compact donut. */
 
 .section-title {
-  font-size: 1rem;
-  font-weight: 600;
-  color: #475569;
+  font-family: var(--mono);
+  font-size: 11px;
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
-  margin-bottom: 1rem;
+  letter-spacing: 0.09em;
+  color: var(--ink-3);
+  margin-bottom: var(--s3);
 }
+
+/* ---------- key indicators ---------- */
+.kpi-section { margin-bottom: var(--s6); }
 
 .kpi-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-  gap: 1rem;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: var(--s4);
 }
 
 .kpi-card {
-  background: white;
-  border: 1px solid #e2e8f0;
-  border-radius: 10px;
-  padding: 1rem;
-}
-
-.kpi-header {
-  margin-bottom: 0.75rem;
+  display: flex;
+  flex-direction: column;
+  gap: var(--s3);
+  background: var(--paper);
+  border: 1px solid var(--rule);
+  border-radius: var(--r3);
+  padding: var(--s5);
 }
 
 .kpi-label {
-  font-size: 0.813rem;
-  font-weight: 600;
-  color: #64748b;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
   text-transform: uppercase;
-  letter-spacing: 0.025em;
+  letter-spacing: 0.09em;
+  color: var(--ink-3);
 }
 
 .kpi-value {
-  font-size: 2rem;
-  font-weight: 700;
-  color: #0f172a;
-  margin-bottom: 0.5rem;
-  letter-spacing: -0.025em;
+  font-size: 1.75rem;
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  line-height: 1.1;
 }
 
-.kpi-goal {
-  font-size: 0.813rem;
-  color: #64748b;
-  margin-bottom: 0.75rem;
-}
-
-.kpi-progress-bar {
-  width: 100%;
-  height: 6px;
-  background: #f1f5f9;
-  border-radius: 3px;
-  overflow: hidden;
-}
-
-.kpi-progress {
-  height: 100%;
-  background: #3b82f6;
-  border-radius: 3px;
-  transition: width 0.6s ease;
-}
-
-.kpi-progress.success {
-  background: #10b981;
-}
-
+/* ---------- grid ---------- */
 .charts-grid {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 1.25rem;
-  margin-bottom: 1.5rem;
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  gap: var(--s4);
+  align-items: start;
 }
 
-.chart-card.full-width {
-  grid-column: 1 / -1;
+.chart-card { margin-bottom: 0; }
+.chart-card.full-width { grid-column: 1 / -1; }
+.chart-content { padding-top: var(--s1); }
+
+.card-note {
+  font-family: var(--mono);
+  font-size: 10px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
+  white-space: nowrap;
 }
 
-.chart-content {
-  padding: 1rem;
-}
+/* ---------- stock against reorder point (the signature panel) ---------- */
+.stock-list { display: flex; flex-direction: column; }
 
-.donut-chart {
-  display: flex;
+.stock-row {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr) 96px 210px;
   align-items: center;
-  justify-content: center;
-  gap: 3rem;
+  gap: var(--s4);
+  padding: var(--s4) 0;
+  border-top: 1px solid var(--rule-2);
+}
+.stock-row:first-child { border-top: 0; }
+
+.stock-id { display: flex; align-items: baseline; gap: var(--s2); min-width: 0; }
+
+.stock-sku {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  font-weight: 600;
+  color: var(--ink);
 }
 
-.donut-svg {
-  width: 200px;
-  height: 200px;
+.stock-loc {
+  font-family: var(--mono);
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  color: var(--ink-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--r1);
+  padding: 1px 4px;
+  white-space: nowrap;
 }
 
-.donut-legend {
-  display: flex;
-  flex-direction: column;
-  gap: 0.75rem;
+.stock-name {
+  font-size: 0.8125rem;
+  color: var(--ink-2);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
-.legend-item {
-  display: flex;
-  align-items: center;
-  gap: 0.625rem;
-  font-size: 0.875rem;
-  color: #475569;
+.stock-qty {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  color: var(--ink);
+  text-align: right;
 }
 
-.legend-dot {
-  width: 10px;
-  height: 10px;
-  border-radius: 2px;
-}
+.stock-unit { font-size: 10px; font-weight: 400; color: var(--ink-3); margin-left: 3px; }
 
-/* Order Health Dashboard Styles */
+.row-scale { min-width: 96px; }
+
+/* ---------- order health ---------- */
 .order-health-container {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 1.5rem;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  gap: var(--s5);
   align-items: center;
-  padding: 1rem;
-  min-height: 240px;
 }
 
-.order-health-chart {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 1rem;
-  padding: 0 1rem;
-}
+.order-health-chart { display: flex; flex-direction: column; gap: var(--s3); align-items: center; }
 
-.donut-svg-compact {
-  width: 200px;
-  height: 200px;
-}
+.donut-svg-compact { width: 100%; max-width: 168px; height: auto; }
 
 .donut-center-label {
-  font-size: 12px;
-  fill: #64748b;
-  font-weight: 500;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.08em;
   text-transform: uppercase;
-  letter-spacing: 0.5px;
+  fill: var(--ink-3);
 }
 
 .donut-center-value {
-  font-size: 36px;
-  fill: #0f172a;
-  font-weight: 700;
+  font-family: var(--mono);
+  font-size: 26px;
+  font-weight: 600;
+  fill: var(--ink);
 }
 
 .donut-legend-compact {
   display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.625rem 1.25rem;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--s1) var(--s3);
+  width: 100%;
 }
 
 .legend-item-compact {
   display: flex;
   align-items: center;
-  gap: 0.5rem;
-  font-size: 0.875rem;
-  color: #475569;
-  font-weight: 500;
+  gap: var(--s2);
+  font-size: 11px;
+  color: var(--ink-2);
 }
 
-.order-health-metrics {
-  display: flex;
-  flex-direction: column;
-  gap: 1.25rem;
-  justify-content: center;
-  align-items: center;
-}
+.legend-dot { width: 8px; height: 8px; border-radius: 50%; flex: none; }
+
+.order-health-metrics { display: flex; flex-direction: column; }
 
 .health-metric {
   display: flex;
-  flex-direction: column;
-  gap: 0.375rem;
-  text-align: center;
-  width: 100%;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--s3);
+  padding: var(--s3) 0;
+  border-top: 1px solid var(--rule-2);
 }
+.health-metric:first-child { border-top: 0; }
 
 .health-metric-label {
-  font-size: 0.688rem;
-  color: #64748b;
-  font-weight: 600;
+  font-family: var(--mono);
+  font-size: 10px;
   text-transform: uppercase;
-  letter-spacing: 0.05em;
+  letter-spacing: 0.08em;
+  color: var(--ink-3);
 }
 
 .health-metric-value {
-  font-size: 1.75rem;
-  font-weight: 700;
-  color: #0f172a;
-  letter-spacing: -0.025em;
-}
-
-.metric-good {
-  color: #10b981;
-}
-
-.metric-warning {
-  color: #f59e0b;
-}
-
-.metric-bad {
-  color: #ef4444;
-}
-
-.horizontal-bar-chart {
-  display: flex;
-  flex-direction: column;
-  gap: 1.5rem;
-  padding: 0 1rem;
-}
-
-.h-bar-item {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.h-bar-label {
-  width: 120px;
-  min-width: 120px;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
   font-size: 0.875rem;
   font-weight: 600;
-  color: #475569;
-  flex-shrink: 0;
+  color: var(--ink);
 }
 
-.h-bar-container {
-  flex: 1;
-  height: 32px;
-  background: #f8fafc;
-  border-radius: 6px;
-  overflow: hidden;
-}
+/* Metrics stay ink until they need attention. */
+.metric-good { color: var(--ink); }
+.metric-warning { color: var(--warn); }
+.metric-bad { color: var(--alert); }
+
+/* ---------- category bars ---------- */
+.horizontal-bar-chart { display: flex; flex-direction: column; gap: var(--s3); }
+
+.h-bar-item { display: grid; grid-template-columns: 116px minmax(0, 1fr); gap: var(--s3); align-items: center; }
+
+.h-bar-label { font-size: 0.75rem; color: var(--ink-2); }
+
+.h-bar-container { background: var(--rule-2); border-radius: var(--r1); height: 20px; overflow: hidden; }
 
 .h-bar {
   height: 100%;
+  border-radius: var(--r1);
   display: flex;
   align-items: center;
   justify-content: flex-end;
-  padding-right: 0.75rem;
-  transition: width 0.6s ease;
+  padding-right: var(--s2);
+  min-width: 2px;
 }
 
 .h-bar-value {
-  font-size: 0.813rem;
-  font-weight: 700;
-  color: white;
-}
-
-.line-chart {
-  display: flex;
-  gap: 1.5rem;
-  height: 280px;
-}
-
-.line-y-axis {
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  padding-right: 1rem;
-  font-size: 0.75rem;
-  color: #94a3b8;
-  border-right: 1px solid #e2e8f0;
-}
-
-.line-chart-area {
-  flex: 1;
-  display: flex;
-  align-items: flex-end;
-  justify-content: space-around;
-  gap: 0.5rem;
-}
-
-.line-bar-group {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  flex: 1;
-  max-width: 80px;
-  gap: 0.5rem;
-}
-
-.line-bar-wrapper {
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  justify-content: flex-end;
-  align-items: center;
-}
-
-.line-bar {
-  width: 100%;
-  max-width: 60px;
-  min-height: 8px;
-  background: #3b82f6;
-  border-radius: 6px 6px 0 0;
-  transition: all 0.3s ease;
-  cursor: pointer;
-  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);
-}
-
-.line-bar.empty-bar {
-  background: #e2e8f0;
-  box-shadow: none;
-  min-height: 4px;
-}
-
-.line-bar:hover {
-  background: #2563eb;
-  transform: scaleY(1.05);
-}
-
-.line-bar.empty-bar:hover {
-  background: #cbd5e1;
-  transform: none;
-}
-
-.line-bar-label {
-  font-size: 0.75rem;
-  font-weight: 600;
-  color: #64748b;
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  font-size: 10px;
+  font-weight: 500;
+  color: var(--paper);
   white-space: nowrap;
 }
 
-.no-data {
-  padding: 2rem;
-  text-align: center;
-  color: #94a3b8;
-  font-size: 0.875rem;
+/* ---------- empty states ---------- */
+.no-data, .no-backlog-text {
+  font-family: var(--mono);
+  font-size: 0.8125rem;
+  color: var(--ink-3);
 }
+
+.no-data { padding: var(--s5) 0; text-align: center; }
 
 .no-backlog {
-  padding: 3rem;
-  text-align: center;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 1rem;
+  gap: var(--s2);
+  padding: var(--s6) 0;
 }
 
-.success-icon {
-  width: 48px;
-  height: 48px;
-  color: #10b981;
-}
+.success-icon { width: 22px; height: 22px; color: var(--ok); }
 
-.no-backlog-text {
-  font-size: 1.125rem;
-  color: #10b981;
-  font-weight: 600;
-  margin: 0;
-}
-
-.clickable-row {
-  cursor: pointer;
-  transition: background-color 0.15s ease;
-}
-
-.clickable-row:hover {
-  background: #eff6ff !important;
-}
-
-/* Tasks Card Styles */
-.tasks-card {
-  margin-bottom: 2rem;
-}
-
-.tasks-content {
-  padding: 1.5rem;
-}
-
-.task-input-container {
-  display: flex;
-  gap: 0.75rem;
-  margin-bottom: 1rem;
-}
-
-.task-input {
-  flex: 1;
-  padding: 0.75rem;
-  border: 2px solid #e2e8f0;
-  border-radius: 8px;
-  font-size: 0.95rem;
-  transition: border-color 0.2s ease;
-}
-
-.task-input:focus {
-  outline: none;
-  border-color: #667eea;
-}
-
-.task-add-btn {
-  padding: 0.75rem 1.5rem;
-  background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-  color: white;
-  border: none;
-  border-radius: 8px;
-  font-weight: 600;
-  cursor: pointer;
-  transition: transform 0.2s ease, opacity 0.2s ease;
-}
-
-.task-add-btn:hover:not(:disabled) {
-  transform: translateY(-2px);
-}
-
-.task-add-btn:disabled {
-  opacity: 0.5;
-  cursor: not-allowed;
-}
-
-.no-tasks {
-  text-align: center;
-  padding: 2rem;
-  color: #64748b;
-  font-style: italic;
-}
-
-.tasks-list {
-  display: flex;
-  flex-direction: column;
-  gap: 0.5rem;
-}
-
-.task-item {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  padding: 0.75rem;
-  background: #f8fafc;
-  border-radius: 8px;
-  border: 2px solid transparent;
-  transition: all 0.2s ease;
-}
-
-.task-item:hover {
-  border-color: #e2e8f0;
-  background: white;
-}
-
-.task-item.completed {
-  opacity: 0.6;
-}
-
-.task-item.completed .task-text {
-  text-decoration: line-through;
-  color: #94a3b8;
-}
-
-.task-checkbox {
-  width: 20px;
-  height: 20px;
-  cursor: pointer;
-  accent-color: #667eea;
-}
-
-.task-text {
-  flex: 1;
-  cursor: pointer;
-  user-select: none;
-  color: #0f172a;
-  font-size: 0.95rem;
-}
-
-.task-delete-btn {
-  width: 28px;
-  height: 28px;
-  background: #ef4444;
-  color: white;
-  border: none;
-  border-radius: 6px;
-  font-size: 1.25rem;
-  line-height: 1;
-  cursor: pointer;
-  transition: all 0.2s ease;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 0;
-}
-
-.task-delete-btn:hover {
-  background: #dc2626;
-  transform: scale(1.1);
-}
+/* ---------- rows + actions ---------- */
+.clickable-row { cursor: pointer; }
+.clickable-row:hover { background: var(--panel); }
 
 .po-button {
-  padding: 0.5rem 1rem;
-  border: none;
-  border-radius: 6px;
-  font-size: 0.813rem;
-  font-weight: 600;
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  padding: var(--s1) var(--s2);
+  border-radius: var(--r1);
+  border: 1px solid var(--rule);
+  background: var(--paper);
+  color: var(--ink-2);
   cursor: pointer;
-  transition: all 0.2s ease;
   white-space: nowrap;
 }
 
-.po-button.create {
-  background: #3b82f6;
-  color: white;
+.po-button.create { border-color: var(--accent); color: var(--accent); }
+.po-button.create:hover { background: var(--accent-wash); }
+.po-button.view:hover { background: var(--panel); color: var(--ink); }
+
+@media (max-width: 1199px) {
+  .order-health-container { grid-template-columns: minmax(0, 1fr); }
 }
 
-.po-button.create:hover {
-  background: #2563eb;
-  transform: translateY(-1px);
-  box-shadow: 0 2px 4px rgba(59, 130, 246, 0.3);
-}
-
-.po-button.view {
-  background: #64748b;
-  color: white;
-}
-
-.po-button.view:hover {
-  background: #475569;
-  transform: translateY(-1px);
-  box-shadow: 0 2px 4px rgba(100, 116, 139, 0.3);
+@media (max-width: 767px) {
+  .stock-row { grid-template-columns: 1fr auto; gap: var(--s2) var(--s3); }
+  .stock-name { grid-column: 1 / -1; }
+  .stock-scale { grid-column: 1 / -1; }
+  .h-bar-item { grid-template-columns: 88px minmax(0, 1fr); }
 }
 </style>

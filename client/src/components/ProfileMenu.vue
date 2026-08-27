@@ -82,10 +82,21 @@ const { currentUser, logout, getInitials } = useAuth()
 const { t } = useI18n()
 
 const isDropdownOpen = ref(false)
+
+// Counting currentUser.tasks here would undercount: the modal shows those
+// merged with the tasks from the API, so the badge takes the merged list from
+// the parent rather than keeping its own tally.
+const props = defineProps({
+  tasks: {
+    type: Array,
+    default: () => []
+  }
+})
+
 const emit = defineEmits(['show-profile-details', 'show-tasks'])
 
 const pendingTaskCount = computed(() => {
-  return currentUser.value.tasks.filter(task => task.status === 'pending').length
+  return props.tasks.filter(task => task.status === 'pending').length
 })
 
 const toggleDropdown = () => {

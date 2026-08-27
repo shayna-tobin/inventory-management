@@ -61,3 +61,27 @@ def sample_order():
         "total_value": 87799.5,
         "actual_delivery": "2025-01-20T10:19:00"
     }
+
+
+@pytest.fixture
+def reset_tasks():
+    """Restore the in-memory task list after a test mutates it.
+
+    Tasks are created/deleted in place on a module-level list, so without this
+    the ordering of tests would decide what each one sees.
+    """
+    import mock_data
+
+    original = [dict(task) for task in mock_data.tasks]
+    yield mock_data.tasks
+    mock_data.tasks[:] = original
+
+
+@pytest.fixture
+def reset_purchase_orders():
+    """Restore the in-memory purchase order list after a test mutates it."""
+    import mock_data
+
+    original = [dict(po) for po in mock_data.purchase_orders]
+    yield mock_data.purchase_orders
+    mock_data.purchase_orders[:] = original

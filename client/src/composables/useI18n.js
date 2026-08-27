@@ -51,6 +51,22 @@ export function useI18n() {
     return key
   }
 
+  // Count-aware lookup: prefers a '<key>_one' entry when count is exactly 1,
+  // otherwise uses the plural form. Locales with no singular/plural split (ja)
+  // simply omit the '_one' key and fall through to the single form.
+  const tc = (key, count, params = {}) => {
+    const withCount = { count, ...params }
+
+    if (count === 1) {
+      const singular = t(`${key}_one`, withCount)
+      if (singular !== `${key}_one`) {
+        return singular
+      }
+    }
+
+    return t(key, withCount)
+  }
+
   const replacePlaceholders = (text, params) => {
     return text.replace(/\{(\w+)\}/g, (match, key) => {
       return params[key] !== undefined ? params[key] : match
@@ -116,6 +132,7 @@ export function useI18n() {
 
   return {
     t,
+    tc,
     setLocale,
     currentLocale: computed(() => currentLocale.value),
     currentCurrency,
