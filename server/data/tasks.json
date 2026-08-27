@@ -1,0 +1,16 @@
+[
+  {
+    "id": "task-1",
+    "title": "Reconcile Q4 cycle counts for Warehouse C",
+    "priority": "high",
+    "dueDate": "2025-10-14",
+    "status": "pending"
+  },
+  {
+    "id": "task-2",
+    "title": "Review reorder points for servo motor SKUs",
+    "priority": "medium",
+    "dueDate": "2025-10-21",
+    "status": "pending"
+  }
+]

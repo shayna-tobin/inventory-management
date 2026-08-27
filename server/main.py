@@ -2,7 +2,7 @@ from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from typing import List, Optional
 from pydantic import BaseModel
-from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders
+from mock_data import inventory_items, orders, demand_forecasts, backlog_items, spending_summary, monthly_spending, category_spending, recent_transactions, purchase_orders, tasks
 
 app = FastAPI(title="Factory Inventory Management System")
 
@@ -120,6 +120,36 @@ class CreatePurchaseOrderRequest(BaseModel):
     expected_delivery_date: str
     notes: Optional[str] = None
 
+class Task(BaseModel):
+    id: str
+    title: str
+    priority: str
+    dueDate: str
+    status: str
+
+class CreateTaskRequest(BaseModel):
+    title: str
+    priority: str = 'medium'
+    dueDate: str
+    status: str = 'pending'
+
+def next_id(existing: list, prefix: str) -> str:
+    """Build the next sequential '<prefix>-<n>' id for an in-memory collection.
+
+    Counts from the highest numeric suffix in use rather than from the list
+    length, so a delete in the middle of the list can never hand a live id to
+    the next insert. An id freed by deleting the newest record can come round
+    again, which is harmless here - the record it belonged to is gone.
+    """
+    highest = 0
+    for item in existing:
+        item_id = str(item.get('id', ''))
+        if item_id.startswith(f'{prefix}-'):
+            suffix = item_id[len(prefix) + 1:]
+            if suffix.isdigit():
+                highest = max(highest, int(suffix))
+    return f'{prefix}-{highest + 1}'
+
 # API endpoints
 @app.get("/")
 def root():
@@ -226,6 +256,42 @@ def get_category_spending():
 def get_recent_transactions():
     """Get recent transactions"""
     return recent_transactions
+
+@app.get("/api/tasks", response_model=List[Task])
+def get_tasks():
+    """Get the task list"""
+    return tasks
+
+@app.post("/api/tasks", response_model=Task, status_code=201)
+def create_task(request: CreateTaskRequest):
+    """Add a task to the list"""
+    task = {
+        "id": next_id(tasks, "task"),
+        "title": request.title,
+        "priority": request.priority,
+        "dueDate": request.dueDate,
+        "status": request.status
+    }
+    tasks.append(task)
+    return task
+
+@app.delete("/api/tasks/{task_id}")
+def delete_task(task_id: str):
+    """Remove a task from the list"""
+    for index, task in enumerate(tasks):
+        if task["id"] == task_id:
+            tasks.pop(index)
+            return {"id": task_id, "deleted": True}
+    raise HTTPException(status_code=404, detail="Task not found")
+
+@app.patch("/api/tasks/{task_id}", response_model=Task)
+def toggle_task(task_id: str):
+    """Toggle a task between pending and completed"""
+    for task in tasks:
+        if task["id"] == task_id:
+            task["status"] = "pending" if task["status"] == "completed" else "completed"
+            return task
+    raise HTTPException(status_code=404, detail="Task not found")
 
 @app.get("/api/reports/quarterly")
 def get_quarterly_reports():
